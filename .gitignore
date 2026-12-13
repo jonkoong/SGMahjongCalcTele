@@ -10,3 +10,6 @@ venv/
 .pi/
 .pytest_cache/
 todo.md
+
+# Project skills, kept private
+.claude/
