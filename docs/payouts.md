@@ -24,7 +24,7 @@ Decided by `score.has_payer_stage(kind)`.
 
 `amount = rate × TAI_LADDER[n]`. The ladder doubles per rung: `1→4, 2→8, 3→16, 4→32, 5→64 … 10→2048`, so
 `$0.40` at 1 tai, `$1.60` at 3, `$6.40` at 5. A session offers rungs up to its Max Tai, never above
-`score.MAX_TAI` (10).
+`table.MAXTAI_LIMIT` (8).
 
 ```mermaid
 flowchart TD

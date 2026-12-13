@@ -2,7 +2,7 @@
 import random
 
 import table
-from tests.support import CYD, GUEST, HOST, PLAYER, seated_table
+from tests.support import open_table, CYD, GUEST, HOST, PLAYER, seated_table
 
 
 def new_room():
@@ -28,7 +28,7 @@ seated_two_player_table = seated_table
 
 def test_opening_a_table_issues_a_join_code_and_asks_for_a_seat():
     r = new_room()
-    effects = r.message(HOST, "/new")
+    effects = open_table(r, HOST)
     # The code is on the Board's first line, where it stays for the whole night: that is the
     # message a seated player reads aloud to whoever is still outside.
     assert r.table_of(HOST).code in " ".join(b.text for b in boards(effects))
@@ -47,7 +47,7 @@ def test_codes_avoid_look_alikes_and_are_never_reused_while_live():
 
 def test_joining_by_code_binds_the_player_and_offers_the_free_seats():
     r = new_room()
-    r.message(HOST, "/new")
+    open_table(r, HOST)
     code = r.table_of(HOST).code
     effects = r.message(GUEST, "/join " + code)
     assert r.table_of(GUEST) is r.table_of(HOST)
@@ -95,7 +95,7 @@ def test_a_bare_command_resolves_to_the_bound_table():
 def test_the_seat_offer_rides_the_board_message():
     r = new_room()
 
-    effects = r.message(HOST, "/new")
+    effects = open_table(r, HOST)
 
     board = next((e for e in effects if isinstance(e, table.Board)), None)
     assert board is not None, "the seat offer should be the chat's Board message"

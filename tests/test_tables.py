@@ -4,7 +4,7 @@ import re
 
 import table
 
-from tests.support import (board_text, buttons_for, CYD, DEB, entry_texts, GUEST, HOST, keyboard_for,
+from tests.support import (open_table, board_text, buttons_for, CYD, DEB, entry_texts, GUEST, HOST, keyboard_for,
                            menu_for, PLAYER, seated_four, seated_table, tap, tap_end_exit, tokens_of)
 
 
@@ -155,7 +155,7 @@ def test_a_closed_code_is_never_dealed_again_while_the_process_lives():
 
 def seated_second_table(r):
     """Cy + Deb seated at their own Table, alongside the first one."""
-    r.message(CYD, "/new")
+    open_table(r, CYD)
     b = r.table_of(CYD)
     tap(r, b, CYD, "s", 0)
     r.message(DEB, "/join " + b.code)
@@ -248,7 +248,7 @@ def test_a_bare_join_asks_for_the_code():
 # And the next plain message is that code: bound, seated offer, nothing else required.
 def test_the_next_message_is_read_as_the_code():
     r = table.Room(rng=random.Random(7))
-    r.message(HOST, "/new")
+    open_table(r, HOST)
     code = r.table_of(HOST).code
 
     r.message(CYD, "/join")
@@ -308,7 +308,7 @@ def test_money_earned_by_an_empty_seat_waits_for_whoever_sits_there():
 # The picker offers only free seats, named by slot with the same number the Board uses.
 def test_the_seat_picker_offers_only_the_free_seats_by_number():
     r = table.Room(rng=random.Random(7))
-    r.message(HOST, "/new")
+    open_table(r, HOST)
     t = r.table_of(HOST)
     tap(r, t, HOST, "s", 0)                              # the host takes the first seat
     r.message(CYD, "/join " + t.code)                     # bound, and nothing under them
@@ -365,12 +365,12 @@ class WorstRng:
 def test_a_dealt_code_is_six_confusable_free_characters_and_reads_on_the_board():
     r = table.Room(rng=random.Random(7))
 
-    effects = r.message(HOST, "/new")
+    effects = open_table(r, HOST)
     code = r.table_of(HOST).code
 
     assert len(code) == 6 and set(code) <= set(table.CODE_ALPHABET)
     board = next(e for e in effects if isinstance(e, table.Board))
-    assert board.text.splitlines()[0] == "Session %s · 0 of 4 seated" % code
+    assert board.text.splitlines()[0] == "🀄 Session %s · 0 of 4 seated" % code
 
 
 # The guarantee is the alphabet's, not the random source's.
@@ -386,7 +386,7 @@ def test_a_code_cannot_come_back_with_a_confusable_letter_even_from_a_mutinous_r
 def test_a_code_typed_any_which_way_seats_a_player():
     for spell in (lambda c: c, lambda c: c.lower(), lambda c: "  " + c + "  "):
         r = table.Room(rng=random.Random(7))
-        r.message(HOST, "/new")
+        open_table(r, HOST)
         code = r.table_of(HOST).code
 
         effects = r.message(CYD, "/join " + spell(code))
@@ -506,7 +506,7 @@ def test_the_code_sits_in_the_header_of_every_screen_the_night_shows():
 
     assert shown, "the night was rendered at least once"
     for text in shown:
-        assert text.splitlines()[0].startswith("Session %s ·" % t.code), text.splitlines()[0]
+        assert "Session %s ·" % t.code in text.splitlines()[0], text.splitlines()[0]
 
 
 # Telegram allows 64 bytes of callback data, with the code in the middle of the token. Checked at

@@ -80,11 +80,12 @@ def test_one_unreachable_chat_does_not_stop_the_rest_of_the_fanout():
     bot = OneBadChat()
     delivery = mjbot.Delivery(bot)
     delivery.run(r.message(HOST, "/board"))                    # both Boards go out fresh
+    held = delivery.boards[HOST.user_id].message_id
     r.tap(HOST, table.token("w", t.code, t.version, 0))         # now both need an edit
     effects = r.tap(HOST, table.token("a", t.code, t.version, "t2"))
     delivery.run(effects)                                      # must not raise
     assert [chat for chat, _, _, _ in bot.edited] == [GUEST.user_id]
-    assert delivery.boards[HOST.user_id].message_id == 101     # untouched, retried next refresh
+    assert delivery.boards[HOST.user_id].message_id == held    # untouched, retried next refresh
 
 
 # A stalled request must give up in seconds, not half a minute.
@@ -182,15 +183,15 @@ def test_a_network_error_on_one_chat_does_not_stop_the_others(monkeypatch):
 # --- a Board that did not land must not stay wrong --------------------------------------------
 
 class FlakyEdits(FakeBot):
-    """The first edit dies on the route, the rest arrive."""
+    """HOST's first edit dies on the route, the rest arrive."""
 
     def __init__(self):
         FakeBot.__init__(self)
-        self.tried = 0
+        self.died = False
 
     def edit_message_text(self, text=None, chat_id=None, message_id=None, reply_markup=None):
-        self.tried += 1
-        if self.tried == 1:
+        if chat_id == HOST.user_id and not self.died:
+            self.died = True
             raise requests.exceptions.ReadTimeout()
         return FakeBot.edit_message_text(self, text=text, chat_id=chat_id,
                                          message_id=message_id, reply_markup=reply_markup)
@@ -269,12 +270,13 @@ class RouteDown(FakeBot):
         FakeBot.__init__(self)
         self.up = up
         self.script = script
+        self.drop = None                 # a chat whose edits die while the others arrive
         self.attempted = 0
 
     def edit_message_text(self, text=None, chat_id=None, message_id=None, reply_markup=None):
         self.attempted += 1
         dying = (not self.script.pop(0)) if self.script else not self.up
-        if dying:
+        if dying or chat_id == self.drop:
             raise requests.exceptions.ReadTimeout()
         return FakeBot.edit_message_text(self, text=text, chat_id=chat_id,
                                          message_id=message_id, reply_markup=reply_markup)
@@ -331,7 +333,7 @@ def test_the_beat_delivers_what_the_outage_swallowed():
     bot.up = True
     delivery.reconcile()
 
-    assert [chat for chat, _, _, _ in bot.edited] == [HOST.user_id, GUEST.user_id]
+    assert sorted(edited_chats(bot)) == sorted([HOST.user_id, GUEST.user_id])
 
 
 # A line never sent is safe to send late; one that timed out is not. The parked queue is exercised
@@ -383,9 +385,9 @@ def test_a_settlement_whose_edit_died_is_said_on_the_beat():
     def settled():
         return sorted(c for c, _, text, _ in bot.edited if " · settled" in text)
 
-    bot.script = [False]                                        # the next edit dies mid-call
+    bot.drop = HOST.user_id                                     # Al's edit dies mid-call
     delivery.run(r.tap(HOST, table.token("k", t.code, t.version, "reset")))
-    bot.script = None
+    bot.drop = None
 
     assert settled() == [GUEST.user_id], "Al's settlement is the one that died"
     assert len(delivery.owed) == 1, "parked for the beat, not discarded"

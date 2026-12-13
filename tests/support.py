@@ -13,10 +13,19 @@ DEB = table.User(44, "De")
 PLAYER = ["Player 1", "Player 2", "Player 3", "Player 4"]
 
 
+def open_table(r, who):
+    """`/new` with its setup answered by the defaults; returns what the last answer drew."""
+    r.message(who, "/new")
+    r.message(who, "0.1")
+    t = r.table_of(who)
+    r.tap(who, table.token("i", t.code, t.version, "shooter1"))
+    return r.tap(who, table.token("i", t.code, t.version, "maxtai5"))
+
+
 def seated_table():
     """Host in seat 1, guest in seat 2, nothing pending."""
     r = table.Room(rng=random.Random(7))
-    r.message(HOST, "/new")
+    open_table(r, HOST)
     t = r.table_of(HOST)
     r.tap(HOST, table.token("s", t.code, t.version, 0))
     r.message(GUEST, "/join " + t.code)

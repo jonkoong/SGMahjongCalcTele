@@ -26,6 +26,13 @@ NAME_CONDITIONS = ("Name not accepted: 1-%d characters after trimming, no line b
                    % NAME_LIMIT)
 HELP = "Send /new to create a new session, or /join to join an existing one"
 
+START = ("🀄 This bot:\n"
+         "• Tracks everyone's balances automatically\n"
+         "• Calculates who pays who when the game ends\n"
+         "• Does not need all 4 players to have tele accounts. Players can be renamed\n"
+         "\n"
+         "Want to create a new session? Click → /new\nWant to join a session? Click → /join")
+
 # The amount buttons after the tai ladder, in order. Keys are score.AMOUNTS names, so a label cannot
 # drift from a kernel and this dict doubles as the stage order.
 SPECIAL_AMOUNTS = {"kang": "Kang", "kang_an": "Kang 暗", "animal": "🐈",
@@ -55,6 +62,14 @@ KEEP_PLAYING = "Keep playing"
 # from the screen it re-draws.
 OUTDATED = "That message is outdated, tap on the new message or wait for it to be refreshed."
 
+# The highest Max Tai a session may choose. `score.TAI_LADDER` reaches further.
+MAXTAI_LIMIT = 8
+
+# The questions `/new` asks before the seat picker, in order.
+ASK_RATE = "What rate? Eg: 0.2 for 20 cents, 1.5 for $1.50."
+ASK_SHOOTER = "Shooter pay?"
+ASK_MAXTAI = "Maximum number of tai?"
+
 # What a seated player may set, in the order /settings offers it.
 SETTINGS = {"rate": "Pay Rate", "shooter": "Shooter", "maxtai": "Max Tai"}
 
@@ -69,7 +84,7 @@ RESERVED_SEAT_NAMES = tuple(word.casefold() for word in (
 # `s` is exempt: whether a seat is free is the seat's own decision, and versioning it would lock out
 # a joiner who has not seen the newest Board. `b` is exempt because it is the way out of a stale
 # screen.
-VERSIONED = ("w", "a", "p", "x", "k", "g", "v", "u", "n")
+VERSIONED = ("w", "a", "p", "x", "k", "g", "v", "u", "n", "i")
 
 # Which taps need what, read by `_tap` in order. `_NEEDS_SEAT` is the night's money; `_NEEDS_RULES`
 # is what the night pays out.
@@ -231,6 +246,7 @@ class Table:
         self.rate = 0.1
         self.shooter = True
         self.maxtai = 5
+        self.setup = "rate"    # the setup question still open: "rate", "shooter", "maxtai", then None
         self.log = []          # the night's only money fact — see `balances`
         self.pending = None
         self.version = 0
@@ -244,7 +260,7 @@ class Table:
         ladder's, not whoever set `maxtai`: a rung above it has no payout, so it is never offered
         or accepted.
         """
-        return min(self.maxtai, score.MAX_TAI)
+        return min(self.maxtai, MAXTAI_LIMIT)
 
     def seated_ids(self):
         return [u for u in self.occupants if u is not None]
@@ -488,6 +504,8 @@ class Room:
             return self._arm_rename(table, user, meaning)
         if kind == "v":
             return self._apply_setting(table, user, meaning)
+        if kind == "i":
+            return self._answer_setup(table, user, meaning)
         if kind == "b":
             return self._step_back(table, user, meaning)
         if kind == "w":
@@ -632,6 +650,20 @@ class Room:
         self.tables[table.code] = table
         return [self._seat_offer(table, user)]
 
+    def _answer_setup(self, table, user, meaning):
+        """A button answer to a setup question. Only the question that is open may be answered."""
+        setting, wanted = _setting_value(meaning)
+        if setting is None or wanted is None or setting != table.setup:
+            return [Toast(OUTDATED)] + self._where_you_stand(table, user)
+        return self._advance_setup(table, user, wanted)
+
+    def _advance_setup(self, table, user, wanted):
+        """Store the answer and show what comes next: a question, or the seat picker."""
+        setattr(table, table.setup, wanted)
+        table.setup = {"rate": "shooter", "shooter": "maxtai", "maxtai": None}[table.setup]
+        table.version += 1
+        return [self._seat_offer(table, user)]
+
     def _join(self, user, code):
         held = self.table_of(user)
         if held:
@@ -744,7 +776,7 @@ class Room:
         if setting is None:
             return [Toast(OUTDATED)] + self._where_you_stand(table, user)
         if wanted is None:
-            # Only a stale or forged tap gets here: the picker offers all ten rungs whatever the
+            # Only a stale or forged tap gets here: the picker offers every rung whatever the
             # session caps at, so the picker itself is the answer.
             return self._where_you_stand(table, user)
         return self._write_setting(table, user, setting, wanted)
@@ -778,12 +810,16 @@ class Room:
         table = self.table_of(user)
         if table is None:
             return self._board(user)
-        if not table.may_set_rules(user.user_id):
+        if table.setup is None and not table.may_set_rules(user.user_id):
             return self._take_a_seat(table, user, "changing the pay rate")
         wanted = _rate_value(text)
         if wanted is None:
+            if table.setup == "rate":
+                self.asked[user.user_id] = Ask("rate")      # setup cannot continue without a rate
             return [Line(user.user_id, "Rate not accepted. Enter a number greater than 0, like 0.5 "
                                       "for 50 cents.")]
+        if table.setup == "rate":
+            return self._advance_setup(table, user, wanted)
         return self._write_setting(table, user, "rate", wanted)
 
     def _apply_name(self, user, seat, text):
@@ -909,19 +945,19 @@ class Room:
         next. The Board already shows the current rate.
         """
         self.asked[user.user_id] = Ask("rate")
-        return [Line(user.user_id, "What rate? Eg: 0.2 for 20 cents, 1.5 for $1.50.")]
+        return [Line(user.user_id, ASK_RATE)]
 
-    def _shooter_rows(self, table):
-        return [[("On", token("v", table.code, table.version, "shooter1")),
-                 ("Off", token("v", table.code, table.version, "shooter0"))]]
+    def _shooter_rows(self, table, kind="v", labels=("On", "Off")):
+        return [[(labels[0], token(kind, table.code, table.version, "shooter1")),
+                 (labels[1], token(kind, table.code, table.version, "shooter0"))]]
 
-    def _maxtai_rows(self, table):
+    def _maxtai_rows(self, table, kind="v"):
         """
-        Every rung the ladder can pay, two to a row. The whole span, not the current cap, since the
+        Every rung a session may choose, two to a row. The whole span, not the current cap, since the
         picker exists to move the cap.
         """
-        rungs = [(amount_label("tai", n), token("v", table.code, table.version, "maxtai%d" % n))
-                 for n in range(1, score.MAX_TAI + 1)]
+        rungs = [(amount_label("tai", n), token(kind, table.code, table.version, "maxtai%d" % n))
+                 for n in range(1, MAXTAI_LIMIT + 1)]
         return [rungs[i:i + 2] for i in range(0, len(rungs), 2)]
 
     def _retired(self, chat_id, text):
@@ -956,7 +992,7 @@ class Room:
         player's stage buttons with the score.
         """
         if self.table_of(user) is None:
-            return self._no_table(user)
+            return [Line(user.user_id, START)]
         return []
 
     def _board(self, user):
@@ -1071,7 +1107,16 @@ class Room:
 
         Its last line asks about the buttons it carries: `Pick who won the round:` over seat buttons
         would ask a seatless member to score. `render.seat_ask` picks between choosing and leaving.
+
+        While setup is unfinished, the open question takes the picker's place.
         """
+        if table.setup == "rate":
+            self.asked[user.user_id] = Ask("rate")
+            return Line(user.user_id, ASK_RATE)
+        if table.setup == "shooter":
+            return Board(user.user_id, ASK_SHOOTER, self._shooter_rows(table, "i", ("Yes", "No")))
+        if table.setup == "maxtai":
+            return Board(user.user_id, ASK_MAXTAI, self._maxtai_rows(table, "i"))
         return Board(user.user_id, render.board(table, render.seat_ask(table)), self._seat_rows(table))
 
     def _seat_rows(self, table):
@@ -1158,7 +1203,7 @@ def _setting_value(meaning):
         if name == "shooter":
             return (name, digits == "1") if digits in ("0", "1") else (None, None)
         rung = int(digits)
-        return name, rung if 1 <= rung <= score.MAX_TAI else None
+        return name, rung if 1 <= rung <= MAXTAI_LIMIT else None
     return None, None
 
 

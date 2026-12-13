@@ -31,7 +31,7 @@ def test_every_seated_dm_shows_the_same_board():
     assert "+$1.60" in text and "-$1.60" in text
     # The code lives permanently in the header: a seated player is a newcomer's only way in, and
     # must be able to read it out.
-    assert text.splitlines()[0] == "Session %s · 2 of 4 seated" % t.code
+    assert text.splitlines()[0] == "🀄 Session %s · 2 of 4 seated" % t.code
     # The win itself is asserted in test_a_committed_win_reads_on_the_board_and_sends_nothing_else.
 
 

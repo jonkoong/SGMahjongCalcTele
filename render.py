@@ -92,8 +92,12 @@ def _board(table, entries, tail=None):
     # The code sits on the first line of the one message every seated chat keeps all night, so a
     # newcomer can be given it by reading a header aloud or screenshotting it; a code shown only at
     # `/new` is one nobody can find again at 9pm.
-    lines = ["Session %s · %d of %d seated" % (table.code, len(table.seated_ids()), len(seats)),
+    lines = ["🀄 Session %s · %d of %d seated" % (table.code, len(table.seated_ids()), len(seats)),
              settings(table)]
+    # A tail means the viewer holds no seat, and `/settings` would refuse them.
+    if tail is None:
+        lines.append("To change player names or game settings, click → /settings")
+    lines.append("─" * 12)
     lines += _seat_lines(table)
     if entries:
         lines += _log_lines(table, entries)

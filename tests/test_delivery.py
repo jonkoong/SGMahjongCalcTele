@@ -9,7 +9,7 @@ from telebot.apihelper import ApiTelegramException
 
 import mjbot
 import table
-from tests.support import GUEST, HOST, PLAYER, seated_four, seated_table, tap_end_exit
+from tests.support import open_table, GUEST, HOST, PLAYER, seated_four, seated_table, tap_end_exit
 
 from tests.fakes import FakeBot
 
@@ -127,7 +127,7 @@ def test_seating_edits_the_seat_offer_in_place():
     r = table.Room(rng=random.Random(7))
     bot = FakeBot()
     delivery = mjbot.Delivery(bot)
-    delivery.run(r.message(HOST, "/new"))
+    delivery.run(open_table(r, HOST))
     code = r.table_of(HOST).code
 
     offered = board_sends(bot)[HOST.user_id]
@@ -149,13 +149,13 @@ def test_a_table_opened_after_leaving_is_sent_afresh_not_written_over_the_notice
     bot = FakeBot()
     delivery = mjbot.Delivery(bot)
     delivery.run(r.message(HOST, "/board"))            # a plain "not in a session" refusal line
-    delivery.run(r.message(HOST, "/new"))
+    delivery.run(open_table(r, HOST))
     first = delivery.boards[HOST.user_id].message_id
     delivery.run(r.tap(HOST, table.token("s", r.table_of(HOST).code, r.table_of(HOST).version, 0)))
     delivery.run(r.message(HOST, "/leave"))                             # spends the slot
 
     sent, edited = len(bot.sent), len(bot.edited)
-    delivery.run(r.message(HOST, "/new"))                               # a second Table, same chat
+    delivery.run(open_table(r, HOST))                               # a second Table, same chat
 
     assert len(bot.sent) == sent + 1, "the new Board should be a fresh message at the bottom"
     assert delivery.boards[HOST.user_id].message_id != first
@@ -272,7 +272,7 @@ def test_an_ended_night_leaves_one_live_message_beneath_the_settlement():
 
     said = bot.edited[edits + 1:]
     assert sorted(c for c, _, _, _ in said) == sorted([HOST.user_id, GUEST.user_id])
-    assert [(c, mid) for c, mid, _, _ in said] == sorted(asked.items()), "the settlement used the old slot"
+    assert sorted((c, mid) for c, mid, _, _ in said) == sorted(asked.items()), "the settlement used the old slot"
     assert all("pays" in text for _, _, text, _ in said)
     assert all(labels(markup) == [] for _, _, _, markup in said), "a spent Board carries no buttons"
     assert len(bot.sent) == sent + 2, "each chat earns one fresh live Board"

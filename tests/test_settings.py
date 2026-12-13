@@ -6,7 +6,7 @@ import pytest
 import render
 import score
 import table
-from tests.support import CYD, DEB, GUEST, HOST, buttons, PLAYER, seated_four, \
+from tests.support import open_table, CYD, DEB, GUEST, HOST, buttons, PLAYER, seated_four, \
     seated_table, tap, tap_end_exit
 from tests.support import board_text, buttons_for, keyboard_for, tokens_of
 
@@ -33,12 +33,12 @@ def test_a_cap_the_frozen_ladder_cannot_pay_is_clamped_to_the_ladder():
     t.maxtai = 20                                   # what no host can set, but the attribute allowed
 
     offered = tai_ladder(buttons(tap(r, t, HOST, "w", 0)))
-    tap(r, t, HOST, "a", "t10")
+    tap(r, t, HOST, "a", "t8")
     effects = tap(r, t, HOST, "p", "z")
 
-    assert offered == {"%d Tai" % n for n in range(1, 11)}      # rung 11 was never offered
-    assert t.balances == pytest.approx([307.2, -102.4, -102.4, -102.4])   # the golden 10-tai line
-    assert "Max tai 10" in board_text(effects)                 # and the Board says what it can pay
+    assert offered == {"%d Tai" % n for n in range(1, 9)}       # rung 9 was never offered
+    assert t.balances == pytest.approx([76.8, -25.6, -25.6, -25.6])       # the golden 8-tai line
+    assert "Max tai 8" in board_text(effects)                 # and the Board says what it can pay
 
 
 # Whoever holds the tiles decides what they pay: Bo sits, so Bo sets, with no refusal and no
@@ -141,7 +141,7 @@ def test_a_player_at_no_table_changes_nothing_with_a_borrowed_token():
 # flicker away.
 def test_a_host_who_has_not_taken_a_seat_is_asked_to_take_one_first():
     r = table.Room(rng=random.Random(7))
-    r.message(HOST, "/new")
+    open_table(r, HOST)
 
     effects = r.message(HOST, "/settings")
 
@@ -186,7 +186,7 @@ def test_the_max_tai_picker_offers_the_ladder_and_stops_there():
     effects = tap(r, t, HOST, "g", "maxtai")
 
     board = next(e for e in effects if isinstance(e, table.Board))
-    assert tai_ladder(buttons([board])) == {"%d Tai" % n for n in range(1, score.MAX_TAI + 1)}
+    assert tai_ladder(buttons([board])) == {"%d Tai" % n for n in range(1, table.MAXTAI_LIMIT + 1)}
     assert "Back" in buttons([board])
 
 
@@ -302,9 +302,9 @@ def test_setting_a_value_that_is_already_the_value_costs_nobody_anything():
 
 
 # A rung above the frozen ladder has no payout, so it is refused rather than stored, whichever
-# client sent the tap. The picker always offers all ten rungs, so no screen ever carried
-# `maxtai11`; the tap lands the player back on their own screen, where the span is readable.
-@pytest.mark.parametrize("meaning", ["maxtai0", "maxtai11", "maxtai999"])
+# client sent the tap. The picker always stops at 8, so no screen ever carried
+# `maxtai9`; the tap lands the player back on their own screen, where the span is readable.
+@pytest.mark.parametrize("meaning", ["maxtai0", "maxtai9", "maxtai999"])
 def test_a_value_above_the_frozen_ladder_is_refused(meaning):
     r, t = seated_table()
     version = t.version
@@ -320,7 +320,7 @@ def test_a_value_above_the_frozen_ladder_is_refused(meaning):
 # is paid 8 tai even if the host lowers the cap.
 def test_a_draft_above_a_cap_lowered_after_it_pays_what_it_was_tapped_for():
     r, t = seated_four()
-    tap(r, t, HOST, "v", "maxtai10")
+    tap(r, t, HOST, "v", "maxtai8")
     tap(r, t, HOST, "w", 1)                                # Bo won
     tap(r, t, HOST, "a", "t8")
 
@@ -338,7 +338,7 @@ def test_a_draft_above_a_cap_lowered_after_it_pays_what_it_was_tapped_for():
 # the winner stays picked.
 def test_a_rate_moved_mid_draft_hands_the_amount_back_to_its_holder():
     r, t = seated_four()
-    tap(r, t, HOST, "v", "maxtai10")
+    tap(r, t, HOST, "v", "maxtai8")
     tap(r, t, HOST, "w", 1)                                # Bo won
     tap(r, t, HOST, "a", "t8")                             # rung 8, chosen at the $0.10 rate
     before, version = list(t.balances), t.version

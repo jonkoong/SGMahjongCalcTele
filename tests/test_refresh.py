@@ -3,7 +3,7 @@ import random
 
 import render
 import table
-from tests.support import CYD, GUEST, HOST, board_text, keyboard_for, menu_for, PLAYER, \
+from tests.support import open_table, CYD, GUEST, HOST, board_text, keyboard_for, menu_for, PLAYER, \
     seated_table, tap
 
 
@@ -12,7 +12,7 @@ from tests.support import CYD, GUEST, HOST, board_text, keyboard_for, menu_for, 
 # *clears* the ask; an empty payload is not an attempt at an answer.
 def test_a_sticker_while_asked_for_a_code_is_not_read_as_a_code():
     r = table.Room(rng=random.Random(7))
-    r.message(HOST, "/new")
+    open_table(r, HOST)
     r.message(GUEST, "/join")                      # the slash menu can only send a bare /join
 
     effects = r.message(GUEST, "")                 # Telegram gives a sticker no text at all
@@ -137,7 +137,7 @@ def test_a_tap_ends_the_rate_ask_so_the_next_number_is_an_ordinary_message():
 # code Cy types next is an ordinary message, not a `/join` by the back door.
 def test_a_tap_aimed_at_a_session_the_player_is_not_in_still_ends_the_code_ask():
     r = table.Room(rng=random.Random(7))
-    r.message(HOST, "/new")
+    open_table(r, HOST)
     code = r.table_of(HOST).code
     r.message(CYD, "/join")                           # the slash menu can only send a bare /join
 

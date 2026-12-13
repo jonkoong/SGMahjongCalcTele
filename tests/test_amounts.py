@@ -319,13 +319,13 @@ def test_the_holder_asking_where_they_stand_gets_the_buttons_that_say_it():
 # The whole stage on Telegram, with a hostile name, max tai and version number.
 def test_the_full_amount_stage_offers_todays_six_kinds_and_fits_telegram():
     r, t = seated_table()
-    t.maxtai = 10
+    t.maxtai = 8
     t.names[GUEST.user_id] = "Aarón Miguel Ángel"
     t.version = 999999
 
     stage = buttons(tap(r, t, HOST, "w", 0))
 
-    assert set(stage) == {"%d Tai" % n for n in range(1, 11)} | {
+    assert set(stage) == {"%d Tai" % n for n in range(1, 9)} | {
         "Kang", "Kang 暗", "🐈", "🐈 暗", "🥀", "🥀 暗", "Cancel"}
     assert max(len(tok.encode("utf-8")) for tok in stage.values()) <= 64
 

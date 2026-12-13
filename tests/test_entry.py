@@ -92,10 +92,10 @@ def test_a_player_who_has_not_taken_a_seat_cannot_score():
 
 def test_every_keyboard_token_fits_telegrams_64_byte_limit():
     r, t = seated_table()
-    t.maxtai = 10
+    t.maxtai = 8
     t.names[GUEST.user_id] = "Aarón Miguel Ángel"
     t.version = 999999
-    stages = [start_win(r, t, HOST, 0), tap_seat(r, t, HOST, "a", "t10"),
+    stages = [start_win(r, t, HOST, 0), tap_seat(r, t, HOST, "a", "t8"),
               tap_seat(r, t, GUEST, "p", "z")]
     made = tokens_of(stages[0]) + tokens_of(stages[1]) + tokens_of(stages[2])
     assert made

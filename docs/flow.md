@@ -18,7 +18,7 @@ Cy ────────┤    seats · balances · settings · draft     ├
 De ────────┘                                            └─ own Board ─┘
 ```
 
-- **The Board** shows the session code and seat count (`Session Q7K2HB · 3 of 4 seated`), the four seats with
+- **The Board** shows the session code and seat count (`🀄 Session Q7K2HB · 3 of 4 seated`), the four seats with
   balances, the session settings, and the last three wins.
 - **Seats, not people, hold money.** Standing up leaves the balance in the seat. An empty seat can still win,
   feed and owe.
@@ -37,7 +37,7 @@ De ────────┘                                            └─
 
 ```mermaid
 flowchart TD
-    N["/new"] --> W["pick a seat"]
+    N["/new"] --> S["rate (typed) → Shooter pay → Max Tai"] --> W["pick a seat"]
     J["/join CODE"] --> W
     W --> B["Board + winner buttons"]
     B -->|"tap a name"| A["amount ladder + specials<br/>(holder only)"]
@@ -92,7 +92,7 @@ no second prompt, and `Undo last win` cannot reach either exit.
 | Command | Who | Does |
 | --- | --- | --- |
 | `/start` | new chat | Starts the bot. |
-| `/new` | unbound | Creates a session and asks for a seat. |
+| `/new` | unbound | Creates a session, asks the pay rate, Shooter and max tai (1 to 8), then asks for a seat. |
 | `/join CODE` | unbound | Six characters, the whole message, case-insensitive. A bare `/join` asks for the code. |
 | `/history` | seated | Every Entry of the night; `Back` returns to the Board. |
 | `/settings` | seated | Pay rate (typed), shooter, max tai, player names. Any seated player may change them. |
